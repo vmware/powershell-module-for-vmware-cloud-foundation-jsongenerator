@@ -3691,6 +3691,11 @@ Function New-ManagementInstanceObject
             $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
         }
 
+        If ($vnaExternalIpBlocks -in $missingVnaValues)
+        {
+            $vnaExternalIpBlocks = $az1Object.rack1.network.dtgwCidr
+        }
+
         $vnaClusterObject = New-Object -TypeName psobject
         $vnaClusterObject | Add-Member -NotePropertyName 'name' -NotePropertyValue ($vnaClusterName | Where-Object { $_ -notin $missingVnaValues })
         $vnaClusterObject | Add-Member -NotePropertyName 'formFactor' -NotePropertyValue "MEDIUM"
@@ -4491,6 +4496,11 @@ Function New-WorkloadInstanceObject
         If ($vnaClusterName -in $missingVnaValues -and $vnaNodeAFqdn -notin $missingVnaValues)
         {
             $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
+        }
+
+        If ($vnaExternalIpBlocks -in $missingVnaValues)
+        {
+            $vnaExternalIpBlocks = $az1Object.rack1.network.dtgwCidr
         }
 
         $vnaClusterObject = New-Object -TypeName psobject
@@ -10686,6 +10696,12 @@ Function New-DistributedTransitGatewayJsonFile
             Throw "The external IP block '$externalIpBlockCidr' for '$clusterName' must be an IPv4 CIDR."
         }
         $externalIpBlockCidr = (Get-NetworkDetailsFromGateway -gatewayCidr "$externalIpAddress/$externalPrefixLength").cidr
+        $dtgwNetworkCidr = (Get-NetworkDetailsFromGateway -gatewayCidr $dtgwGatewayCidr).cidr
+        $externalIpGatewayNetwork = (Get-NetworkDetailsFromGateway -gatewayCidr "$externalIpAddress/$dtgwPrefix").cidr
+        If ($externalPrefixLength -lt $dtgwPrefix -or $externalIpGatewayNetwork -ne $dtgwNetworkCidr)
+        {
+            Throw "The external IP block '$externalIpBlockCidr' for '$clusterName' must be within the DTGW gateway subnet '$dtgwNetworkCidr'. Rebuild the domain object if it was loaded from an older JSON Generator."
+        }
         $externalIpBlockId = 'dtgw-external-ip-block-' + ($externalIpBlockCidr -replace '[./]', '-')
         $externalIpBlockPath = "/infra/ip-blocks/$externalIpBlockId"
         $existingBlock = $null
