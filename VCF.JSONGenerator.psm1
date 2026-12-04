@@ -3655,7 +3655,7 @@ Function New-ManagementInstanceObject
         {
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
-            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["mgmt_vpc_ext_ip_blocks"].Value
+            $vnaExternalIpBlocks = $null
 
             $vnaManagementPrefixLength = 0
             If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
@@ -3691,7 +3691,7 @@ Function New-ManagementInstanceObject
             $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
         }
 
-        If ($vnaExternalIpBlocks -in $missingVnaValues)
+        If ($workbookLayout -ne "9.0" -and $vnaExternalIpBlocks -in $missingVnaValues)
         {
             $vnaExternalIpBlocks = $az1Object.rack1.network.dtgwCidr
         }
@@ -4460,7 +4460,7 @@ Function New-WorkloadInstanceObject
             $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
-            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["wld_vpc_ext_ip_blocks"].Value
+            $vnaExternalIpBlocks = $null
 
             $vnaManagementPrefixLength = 0
             If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
@@ -4498,7 +4498,7 @@ Function New-WorkloadInstanceObject
             $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
         }
 
-        If ($vnaExternalIpBlocks -in $missingVnaValues)
+        If ($workbookLayout -ne "9.0" -and $vnaExternalIpBlocks -in $missingVnaValues)
         {
             $vnaExternalIpBlocks = $az1Object.rack1.network.dtgwCidr
         }
@@ -10696,12 +10696,6 @@ Function New-DistributedTransitGatewayJsonFile
             Throw "The external IP block '$externalIpBlockCidr' for '$clusterName' must be an IPv4 CIDR."
         }
         $externalIpBlockCidr = (Get-NetworkDetailsFromGateway -gatewayCidr "$externalIpAddress/$externalPrefixLength").cidr
-        $dtgwNetworkCidr = (Get-NetworkDetailsFromGateway -gatewayCidr $dtgwGatewayCidr).cidr
-        $externalIpGatewayNetwork = (Get-NetworkDetailsFromGateway -gatewayCidr "$externalIpAddress/$dtgwPrefix").cidr
-        If ($externalPrefixLength -lt $dtgwPrefix -or $externalIpGatewayNetwork -ne $dtgwNetworkCidr)
-        {
-            Throw "The external IP block '$externalIpBlockCidr' for '$clusterName' must be within the DTGW gateway subnet '$dtgwNetworkCidr'. Rebuild the domain object if it was loaded from an older JSON Generator."
-        }
         $externalIpBlockId = 'dtgw-external-ip-block-' + ($externalIpBlockCidr -replace '[./]', '-')
         $externalIpBlockPath = "/infra/ip-blocks/$externalIpBlockId"
         $existingBlock = $null
