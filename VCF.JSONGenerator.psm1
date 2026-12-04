@@ -259,6 +259,30 @@ Function Start-VCFJsonGeneration
                 $workloadMenuAviLbColour = $disabledColour
             }
             
+            If ($managementObject.vnaCluster.nodeAFqdn -and $managementObject.vnaCluster.nodeBFqdn -and
+                $managementObject.vnaCluster.nodeAIpAddress -and $managementObject.vnaCluster.nodeBIpAddress)
+            {
+                $menuItem16 = "Distributed Transit Gateway"
+                $managementMenuVnaClusterColour = $enabledColour
+            }
+            else
+            {
+                $menuItem16 = "Distributed Transit Gateway (Disabled: VNA settings missing)"
+                $managementMenuVnaClusterColour = $disabledColour
+            }
+
+            If ($workloadObject.vnaCluster.nodeAFqdn -and $workloadObject.vnaCluster.nodeBFqdn -and
+                $workloadObject.vnaCluster.nodeAIpAddress -and $workloadObject.vnaCluster.nodeBIpAddress)
+            {
+                $menuItem26 = "Distributed Transit Gateway"
+                $workloadMenuVnaClusterColour = $enabledColour
+            }
+            else
+            {
+                $menuItem26 = "Distributed Transit Gateway (Disabled: VNA settings missing)"
+                $workloadMenuVnaClusterColour = $disabledColour
+            }
+
             If ($clusterObject)
             {
                 $headingItem04 = "Cluster Creation JSON Generation (Enabled)"
@@ -620,6 +644,7 @@ Function Start-VCFJsonGeneration
             Write-Host -Object " 13. $menuItem13" -ForegroundColor $managementMenuStretchedClusterColour
             Write-Host -Object " 14. $menuItem14" -ForegroundColor $managementMenuEdgeClusterColour
             Write-Host -Object " 15. $menuItem15" -ForegroundColor $managementMenuAviLbColour
+            Write-Host -Object " 16. $menuItem16" -ForegroundColor $managementMenuVnaClusterColour
             
             Write-Host ""; Write-Host -Object " $headingItem03" -ForegroundColor Yellow
             Write-Host -Object " 20. $menuItem20" -ForegroundColor $workloadMenuItemColour
@@ -628,6 +653,7 @@ Function Start-VCFJsonGeneration
             Write-Host -Object " 23. $menuItem23" -ForegroundColor $workloadMenuStretchedClusterColour
             Write-Host -Object " 24. $menuItem24" -ForegroundColor $workloadMenuEdgeClusterColour
             Write-Host -Object " 25. $menuItem25" -ForegroundColor $workloadMenuAviLbColour
+            Write-Host -Object " 26. $menuItem26" -ForegroundColor $workloadMenuVnaClusterColour
 
             Write-Host ""; Write-Host -Object " $headingItem04" -ForegroundColor Yellow
             Write-Host -Object " 30. $menuItem30" -ForegroundColor $clusterMenuNetworkPoolColour
@@ -743,6 +769,26 @@ Function Start-VCFJsonGeneration
                     }
                     anykey
                 }
+                16
+                {
+                    Clear-Host; Write-Host `n " Version $utilityBuild > VCF JSON File Generation > $menuItem16" -Foregroundcolor Cyan; Write-Host -Object ''
+                    If ($managementMenuVnaClusterColour -eq $enabledColour)
+                    {
+                        Try
+                        {
+                            $null = New-DistributedTransitGatewayJsonFile -instanceObject $managementObject
+                        }
+                        Catch
+                        {
+                            LogMessage -type ERROR -message $_.Exception.Message
+                        }
+                    }
+                    else
+                    {
+                        LogMessage -type ERROR -message "Please load a Planning & Preparation Workbook with Distributed Transit Gateway and VNA settings for this domain."
+                    }
+                    anykey
+                }
                 20 {
                     Clear-Host; Write-Host `n " Version $utilityBuild > VCF JSON File Generation > $menuItem20" -Foregroundcolor Cyan; Write-Host -Object ''
                     If ($workloadObject)
@@ -815,6 +861,26 @@ Function Start-VCFJsonGeneration
                     else
                     {
                         LogMessage -type ERROR -message "Please load a relevant Planning & Preparation Workbook and try again"
+                    }
+                    anykey
+                }
+                26
+                {
+                    Clear-Host; Write-Host `n " Version $utilityBuild > VCF JSON File Generation > $menuItem26" -Foregroundcolor Cyan; Write-Host -Object ''
+                    If ($workloadMenuVnaClusterColour -eq $enabledColour)
+                    {
+                        Try
+                        {
+                            $null = New-DistributedTransitGatewayJsonFile -instanceObject $workloadObject
+                        }
+                        Catch
+                        {
+                            LogMessage -type ERROR -message $_.Exception.Message
+                        }
+                    }
+                    else
+                    {
+                        LogMessage -type ERROR -message "Please load a Planning & Preparation Workbook with Distributed Transit Gateway and VNA settings for this domain."
                     }
                     anykey
                 }
@@ -3240,9 +3306,10 @@ Function New-ManagementInstanceObject
                 }
                 else 
                 {
-                    If ($pnpWorkbook.Workbook.Names["mgmt_vns_chosen"].value -eq "Distributed Connectivity")
+                    $dtgwGatewayCidr = $pnpWorkbook.Workbook.Names["$($pnpVariableNameModifier)_az1_dtgw_gateway_cidr"].Value
+                    If ($dtgwGatewayCidr -notin $null, "", "Value Missing", "Not Required")
                     {
-                        $networkDetails = Get-NetworkDetailsFromGateway -gatewayCidr $pnpWorkbook.Workbook.Names["$($pnpVariableNameModifier)_az1_dtgw_gateway_cidr"].Value
+                        $networkDetails = Get-NetworkDetailsFromGateway -gatewayCidr $dtgwGatewayCidr
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwGw' -notepropertyvalue $networkDetails.gw
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwCidr' -notepropertyvalue $networkDetails.cidr
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwNetwork' -notepropertyvalue $networkDetails.network
@@ -3577,21 +3644,31 @@ Function New-ManagementInstanceObject
         }
 
         $missingVnaValues = @($null, "", "Value Missing", "Not Required")
-        $vnaClusterName = $pnpWorkbook.Workbook.Names["mgmt_vpc_vna_cluster_name"].Value
+        $vnaClusterName = $null
+        $vnaNodeACidr = $null
+        $vnaNodeBCidr = $null
+        $vnaNodeAIpAddress = $null
+        $vnaNodeBIpAddress = $null
         $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["mgmt_vnaa_fqdn"].Value
         $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["mgmt_vnab_fqdn"].Value
-        $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
-        $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
-        $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnaa_cidr"].Value
-        $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnab_cidr"].Value
-
-        If ($vnaNodeACidr -notin $missingVnaValues)
+        If ($workbookLayout -eq "9.0")
         {
-            $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
+            $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
+            $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
         }
-        If ($vnaNodeBCidr -notin $missingVnaValues)
+        else
         {
-            $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+            $vnaClusterName = $pnpWorkbook.Workbook.Names["mgmt_vpc_vna_cluster_name"].Value
+            $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnaa_cidr"].Value
+            $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnab_cidr"].Value
+            If ($vnaNodeACidr -notin $missingVnaValues)
+            {
+                $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
+            }
+            If ($vnaNodeBCidr -notin $missingVnaValues)
+            {
+                $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+            }
         }
         If ($vnaClusterName -in $missingVnaValues -and $vnaNodeAFqdn -notin $missingVnaValues)
         {
@@ -4019,9 +4096,9 @@ Function New-WorkloadInstanceObject
                 }
                 
                 $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwMtu' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_mtu"].Value
+                $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwVlanID' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_vlan"].Value
                 If ($workbookLayout -eq "9.0")
                 {
-                    $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwVlanID' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_vlan"].Value
                     $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwGw' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_gateway_ip"].Value
                     $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwCidr' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_cidr"].Value
                     $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwNetwork' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_dtgw_network"].Value
@@ -4029,10 +4106,10 @@ Function New-WorkloadInstanceObject
                 }
                 else 
                 {
-                    $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwVlanID' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_vlan"].Value
-                    If ($pnpWorkbook.Workbook.Names["wld_centralized_connectivity_chosen"].value -eq "Distributed Connectivity")
+                    $dtgwGatewayCidr = $pnpWorkbook.Workbook.Names["wld_az1_dtgw_gateway_cidr"].Value
+                    If ($dtgwGatewayCidr -notin $null, "", "Value Missing", "Not Required")
                     {
-                        $networkDetails = Get-NetworkDetailsFromGateway -gatewayCidr $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_gateway_cidr"].Value
+                        $networkDetails = Get-NetworkDetailsFromGateway -gatewayCidr $dtgwGatewayCidr
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwGw' -notepropertyvalue $networkDetails.gw
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwCidr' -notepropertyvalue $networkDetails.cidr
                         $az1RackNetworkObject | Add-Member -notepropertyname 'dtgwNetwork' -notepropertyvalue $networkDetails.network
@@ -4332,9 +4409,15 @@ Function New-WorkloadInstanceObject
             $workloadInstanceObject | Add-Member -notepropertyname 'nsxVpcType'                   -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_nsx_vpc_type_chosen"].Value
             $workloadInstanceObject | Add-Member -notepropertyname 'centralizedConnectivityChosen' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_centralized_connectivity_chosen"].Value
             $workloadInstanceObject | Add-Member -notepropertyname 'iaasChosen'                   -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_iaas_chosen"].Value
-            $vpcExtIpBlockNetDetails = Get-NetworkDetailsFromGateway -gatewayCidr $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_gateway_cidr"].Value
-            $workloadInstanceObject | Add-Member -notepropertyname 'vpcExtIpBlockCidr'            -notepropertyvalue $vpcExtIpBlockNetDetails.cidr
-            $workloadInstanceObject | Add-Member -notepropertyname 'vpcExtIpBlockGatewayCidr'     -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_gateway_cidr"].Value
+            $vpcExtIpBlockGatewayCidr = $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_gateway_cidr"].Value
+            $vpcExtIpBlockCidr = $null
+            If ($vpcExtIpBlockGatewayCidr -notin $null, "", "Value Missing", "Not Required")
+            {
+                $vpcExtIpBlockCidr = (Get-NetworkDetailsFromGateway -gatewayCidr $vpcExtIpBlockGatewayCidr).cidr
+            }
+            $workloadInstanceObject | Add-Member -notepropertyname 'vpcExtIpBlockCidr'            -notepropertyvalue $vpcExtIpBlockCidr
+            $workloadInstanceObject | Add-Member -notepropertyname 'vpcExtIpBlockGatewayCidr'     -notepropertyvalue $vpcExtIpBlockGatewayCidr
+            $workloadInstanceObject | Add-Member -notepropertyname 'vpcExtIpBlockVlanID'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ext_ip_block_vlan"].Value
             $workloadInstanceObject | Add-Member -notepropertyname 'vna'                          -notepropertyvalue $vnaObject
         }
 
@@ -4344,34 +4427,33 @@ Function New-WorkloadInstanceObject
         }
 
         $missingVnaValues = @($null, "", "Value Missing", "Not Required")
-        $vnaClusterName = $pnpWorkbook.Workbook.Names["wld_vpc_vna_cluster_name"].Value
-        $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["wld_vnaa_fqdn"].Value
-        $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
-        $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
-        $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
-        $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_wld_vnaa_cidr"].Value
-        $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_wld_vnab_cidr"].Value
-        $vnaDay2NodeAFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnaa_fqdn"].Value
-        $vnaDay2NodeBFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnab_fqdn"].Value
-
-        If ($vnaDay2NodeAFqdn -notin $missingVnaValues -or $vnaNodeACidr -notin $missingVnaValues)
+        $vnaClusterName = $null
+        $vnaNodeACidr = $null
+        $vnaNodeBCidr = $null
+        $vnaNodeAIpAddress = $null
+        $vnaNodeBIpAddress = $null
+        If ($workbookLayout -eq "9.0")
         {
-            $vnaNodeAFqdn = $vnaDay2NodeAFqdn
-            $vnaNodeAIpAddress = $null
+            $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["wld_vnaa_fqdn"].Value
+            $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
+            $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
+            $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
         }
-        If ($vnaDay2NodeBFqdn -notin $missingVnaValues -or $vnaNodeBCidr -notin $missingVnaValues)
+        else
         {
-            $vnaNodeBFqdn = $vnaDay2NodeBFqdn
-            $vnaNodeBIpAddress = $null
-        }
-
-        If ($vnaNodeACidr -notin $missingVnaValues)
-        {
-            $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
-        }
-        If ($vnaNodeBCidr -notin $missingVnaValues)
-        {
-            $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+            $vnaClusterName = $pnpWorkbook.Workbook.Names["wld_vpc_vna_cluster_name"].Value
+            $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnaa_fqdn"].Value
+            $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnab_fqdn"].Value
+            $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_wld_vnaa_cidr"].Value
+            $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_wld_vnab_cidr"].Value
+            If ($vnaNodeACidr -notin $missingVnaValues)
+            {
+                $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
+            }
+            If ($vnaNodeBCidr -notin $missingVnaValues)
+            {
+                $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+            }
         }
         If ($vnaClusterName -in $missingVnaValues -and $vnaNodeAFqdn -notin $missingVnaValues)
         {
@@ -6414,10 +6496,15 @@ Function New-WorkloadDomainJsonFile
         }
         If (($connectivity -eq "Distributed Connectivity") -or ($nsxVpcType -eq "VLAN backed VPC" -and $iaasChosen -eq "Include" -and $instanceObject.version -notlike "9.0*"))
         {
+            $vpcExtIpBlockVlanID = $instanceObject.az1.rack1.network.dtgwVlanID
+            If ($instanceObject.PSObject.Properties['vpcExtIpBlockVlanID'])
+            {
+                $vpcExtIpBlockVlanID = $instanceObject.vpcExtIpBlockVlanID
+            }
             $nsxtObject[0] | Add-Member -NotePropertyName 'vpcSpec' -NotePropertyValue (
                 [pscustomobject]@{
                     'dtgwSpec' = [pscustomobject]@{
-                        'vlan'                  = [string][INT]$instanceObject.az1.rack1.network.dtgwVlanID
+                        'vlan'                  = [string][INT]$vpcExtIpBlockVlanID
                         'gatewayCidr'           = $instanceObject.vpcExtIpBlockGatewayCidr
                         'externalIpBlockCidr'   = $instanceObject.vpcExtIpBlockCidr
                         'privateTgwIpBlockCidr' = "172.31.0.0/16"
@@ -10282,6 +10369,385 @@ Function New-CentralizedTransitGatewayJsonFile
         LogMessage -Type INFO -Message "Exporting the Edge Deployment JSON to ctgwDeploymentSpec-$($instanceObject.edgeCluster.name).json"
     }    
     ConvertTo-Json $singleApiObject -depth 20 | Out-File "ctgwDeploymentSpec-$($instanceObject.edgeCluster.name).json"
+}
+
+Function New-DistributedTransitGatewayJsonFile
+{
+    Param (
+        [Parameter (Mandatory = $true)] [Object]$instanceObject,
+        [Parameter (Mandatory = $false)] [Switch]$userPromptBypass,
+        [Parameter (Mandatory = $false)] [Switch]$platformTools,
+        [Parameter (Mandatory = $false)] [Bool]$componentInterrogationEnabled,
+        [Parameter (Mandatory = $false)] [String]$outputDirectory = (Get-Location).Path
+    )
+
+    $vnaCluster = $instanceObject.vnaCluster
+    $network = $instanceObject.az1.rack1.network
+    $vsphereCluster = @($instanceObject.vsphereClusters)[0]
+    $clusterName = $vnaCluster.name
+    $missingValues = @($null, "", "Value Missing", "Not Required")
+    If ($clusterName -in $missingValues -or $clusterName -notmatch '^[a-zA-Z0-9][a-zA-Z0-9_.-]*$' -or $vnaCluster.formFactor -in $missingValues)
+    {
+        Throw "A VNA cluster name and form factor are required for '$($instanceObject.domainName)'."
+    }
+
+    $datastoreName = $vsphereCluster.vsanDatastore
+    If ($vsphereCluster.storageModel -like 'NFS*')
+    {
+        $datastoreName = $vsphereCluster.nfsDatastoreName
+    }
+    $portGroupName = $vsphereCluster.portGroupNames.az1.mgmtVm
+    If ($vsphereCluster.clusterName -in $missingValues -or $datastoreName -in $missingValues -or $portGroupName -in $missingValues)
+    {
+        Throw "The target vSphere cluster, datastore and AZ1 VM management port group are required for '$clusterName'."
+    }
+
+    $vlanId = 0
+    $dtgwPrefix = 0
+    $gatewayAddress = $null
+    If (![int]::TryParse($network.dtgwVlanID, [ref]$vlanId) -or $vlanId -notin (0..4094) -or
+        ![int]::TryParse(($network.dtgwCidr -split '/', 2)[1], [ref]$dtgwPrefix) -or $dtgwPrefix -lt 0 -or $dtgwPrefix -gt 32 -or
+        ![ipaddress]::TryParse($network.dtgwGw, [ref]$gatewayAddress) -or $gatewayAddress.AddressFamily -ne 'InterNetwork')
+    {
+        Throw "A valid distributed gateway VLAN and IPv4 gateway CIDR are required for '$clusterName'."
+    }
+    $dtgwGatewayCidr = "$gatewayAddress/$dtgwPrefix"
+
+    $managementGateway = $null
+    If (![ipaddress]::TryParse($network.mgmtVmGw, [ref]$managementGateway) -or $managementGateway.AddressFamily -ne 'InterNetwork')
+    {
+        Throw "An IPv4 VM management gateway is required for '$clusterName'."
+    }
+
+    $vnaNodes = ForEach ($node in 'A','B')
+    {
+        $fqdn = $vnaCluster."node${node}Fqdn"
+        $ipAddress = $null
+        $cidr = $vnaCluster."node${node}Cidr"
+        If ($cidr -in $missingValues)
+        {
+            $cidr = $network.mgmtVmCidr
+        }
+        $prefixLength = 0
+        If ($fqdn -in $missingValues -or $fqdn -notmatch '^[a-zA-Z0-9][a-zA-Z0-9-]*(\.[a-zA-Z0-9][a-zA-Z0-9-]*)+$' -or
+            ![ipaddress]::TryParse($vnaCluster."node${node}IpAddress", [ref]$ipAddress) -or $ipAddress.AddressFamily -ne 'InterNetwork' -or
+            ![int]::TryParse(($cidr -split '/', 2)[1], [ref]$prefixLength) -or $prefixLength -lt 0 -or $prefixLength -gt 32)
+        {
+            Throw "VNA node $node in '$clusterName' requires a FQDN and a static IPv4 management address with a prefix."
+        }
+        $nodeSubnet = Get-NetworkDetailsFromGateway -gatewayCidr "$ipAddress/$prefixLength"
+        $gatewaySubnet = Get-NetworkDetailsFromGateway -gatewayCidr "$managementGateway/$prefixLength"
+        If ($nodeSubnet.cidr -ne $gatewaySubnet.cidr -or $ipAddress.Equals($managementGateway))
+        {
+            Throw "VNA node $node management address '$ipAddress/$prefixLength' must share a subnet with gateway '$managementGateway'."
+        }
+
+        [PSCustomObject]@{
+            'id' = ($fqdn -split '\.', 2)[0]
+            'fqdn' = $fqdn
+            'ipAddress' = $ipAddress.ToString()
+            'prefixLength' = $prefixLength
+        }
+    }
+    If ($vnaNodes[0].id -eq $vnaNodes[1].id -or $vnaNodes[0].ipAddress -eq $vnaNodes[1].ipAddress)
+    {
+        Throw "The two VNAs in '$clusterName' require distinct node names and management addresses."
+    }
+
+    If (!$userPromptBypass -and !$platformTools -and !$PSBoundParameters.ContainsKey('componentInterrogationEnabled'))
+    {
+        Do
+        {
+            LogMessage -Type QUESTION -Message "Retrieve VNA placement IDs and DTGW configuration from NSX Manager? (Y/N): " -skipnewline
+            $componentInterrogationResponse = Read-Host
+        } Until ($componentInterrogationResponse -in 'Y', 'N')
+        $componentInterrogationEnabled = $componentInterrogationResponse -eq 'Y'
+    }
+
+    If ($componentInterrogationEnabled)
+    {
+        $nsxtManagerFqdn = $instanceObject.nsxtManager.fqdn
+        $nsxtUsername = $instanceObject.nsxtManager.adminUser
+        $nsxtPassword = $instanceObject.nsxtManager.adminPassword
+        $vCenterFqdn = $instanceObject.vcenterServer.fqdn
+        $vCenterAddresses = @($vCenterFqdn, $instanceObject.vcenterServer.ipAddress)
+        If (!$platformTools -and !$userPromptBypass)
+        {
+            LogMessage -Type INFO -Message "NSX Manager FQDN [$nsxtManagerFqdn]: " -skipnewline
+            $managerInput = Read-Host
+            If ($managerInput)
+            {
+                $nsxtManagerFqdn = $managerInput
+            }
+            LogMessage -Type INFO -Message "NSX Manager Administrator [$nsxtUsername]: " -skipnewline
+            $usernameInput = Read-Host
+            If ($usernameInput)
+            {
+                $nsxtUsername = $usernameInput
+            }
+            LogMessage -Type INFO -Message "NSX Manager Administrator password: " -skipnewline
+            $securePassword = Read-Host -AsSecureString
+            $nsxtPassword = New-DecodedPassword -securePassword $securePassword
+            LogMessage -Type INFO -Message "vCenter FQDN [$vCenterFqdn]: " -skipnewline
+            $vCenterInput = Read-Host
+            If ($vCenterInput)
+            {
+                $vCenterFqdn = $vCenterInput
+                $vCenterAddresses = @($vCenterFqdn)
+            }
+        }
+        If ($nsxtManagerFqdn -in $missingValues -or $nsxtUsername -in $missingValues -or $nsxtPassword -in $missingValues -or $vCenterFqdn -in $missingValues)
+        {
+            Throw "NSX Manager credentials and a vCenter FQDN are required for live component interrogation."
+        }
+
+        $headers = New-BasicAuthHeader -username $nsxtUsername -password $nsxtPassword
+        $nsxUri = "https://$($nsxtManagerFqdn)"
+        $request = @{ Method = 'GET'; Headers = $headers; ErrorAction = 'Stop'; TimeoutSec = 60 }
+        $computeManagers = Invoke-RestMethod @request -Uri "$nsxUri/api/v1/fabric/compute-managers"
+        $computeManager = @($computeManagers.results | Where-Object { $_.server -and $_.server -in $vCenterAddresses })
+        If ($computeManager.Count -ne 1 -or !$computeManager[0].id)
+        {
+            Throw "Expected one NSX compute manager for vCenter '$vCenterFqdn'."
+        }
+        $computeManagerId = $computeManager[0].id
+        $computeCollections = Get-NsxComputeCollections -nsxtManagerFqdn $nsxtManagerFqdn -nsxtUsername $nsxtUsername -nsxtPassword $nsxtPassword
+        $computeCollection = @($computeCollections | Where-Object {
+            $_.origin_id -eq $computeManagerId -and $_.origin_type -eq 'VC_Cluster' -and $_.display_name -eq $vsphereCluster.clusterName
+        })
+        If ($computeCollection.Count -ne 1 -or !$computeCollection[0].cm_local_id -or !$computeCollection[0].external_id)
+        {
+            Throw "Expected one NSX compute collection for cluster '$($vsphereCluster.clusterName)' in '$vCenterFqdn'."
+        }
+
+        $computeCollectionId = [uri]::EscapeDataString($computeCollection[0].external_id)
+        $computeCollectionUri = "$nsxUri/api/v1/fabric/compute-collections/$computeCollectionId"
+        $storageResources = Invoke-RestMethod @request -Uri "$computeCollectionUri/storage-resources?source=realtime"
+        $datastore = @($storageResources.storage_resources | Where-Object { $_.name -eq $datastoreName })
+        If ($datastore.Count -ne 1 -or !$datastore[0].target_id)
+        {
+            Throw "Expected one datastore '$datastoreName' accessible from '$($vsphereCluster.clusterName)'."
+        }
+        $storageId = [uri]::EscapeDataString($datastore[0].target_id)
+        $networkResources = Invoke-RestMethod @request -Uri "$computeCollectionUri/network-resources?storage_id=$storageId&ignore_lspg=true&source=realtime"
+        $portGroup = @($networkResources.network_resources_hosts.network_resource | Where-Object { $_.name -eq $portGroupName })
+        If ($portGroup.Count -ne 1 -or !$portGroup[0].target_id)
+        {
+            Throw "Expected one management port group '$portGroupName' available with datastore '$datastoreName'."
+        }
+        $computeId = $computeCollection[0].cm_local_id
+        $datastoreId = $datastore[0].target_id
+        $managementNetworkId = $portGroup[0].target_id
+    }
+    Else
+    {
+        $computeManagerId = '<-- ENTER NSX COMPUTE MANAGER ID -->'
+        $computeId = '<-- ENTER CLUSTER OR RESOURCE POOL ID -->'
+        $datastoreId = '<-- ENTER DATASTORE ID -->'
+        $managementNetworkId = '<-- ENTER VM MANAGEMENT NETWORK ID -->'
+    }
+
+    $applianceChildren = ForEach ($node in $vnaNodes)
+    {
+        [PSCustomObject]@{
+            'resource_type' = 'ChildBaseNetworkAppliance'
+            'BaseNetworkAppliance' = [PSCustomObject]@{
+                'resource_type' = 'VirtualNetworkAppliance'
+                'id' = $node.id
+                'display_name' = $node.id
+                'hostname' = $node.fqdn
+                'credentials' = @{}
+                'vm_deployment_config' = [PSCustomObject]@{
+                    'compute_manager_id' = $computeManagerId
+                    'cluster_or_resource_pool_id' = $computeId
+                    'datastore_id' = $datastoreId
+                }
+                'management_interface' = [PSCustomObject]@{
+                    'network_id' = $managementNetworkId
+                    'ip_assignment_specs' = @([PSCustomObject]@{
+                        'ip_assignment_type' = 'StaticIpv4'
+                        'management_port_subnets' = @([PSCustomObject]@{
+                            'ip_addresses' = @($node.ipAddress)
+                            'prefix_length' = $node.prefixLength
+                        })
+                        'default_gateway' = @($managementGateway.ToString())
+                    })
+                }
+            }
+        }
+    }
+    $vnaClusterObject = New-Object -TypeName psobject
+    $vnaClusterObject | Add-Member -NotePropertyName 'resource_type' -NotePropertyValue 'VirtualNetworkApplianceCluster'
+    $vnaClusterObject | Add-Member -NotePropertyName 'id' -NotePropertyValue $clusterName
+    $vnaClusterObject | Add-Member -NotePropertyName 'display_name' -NotePropertyValue $clusterName
+    $vnaClusterObject | Add-Member -NotePropertyName 'appliance_form_factor' -NotePropertyValue $vnaCluster.formFactor
+    $vnaClusterObject | Add-Member -NotePropertyName 'children' -NotePropertyValue @($applianceChildren)
+    $clusterPath = "/infra/sites/default/enforcement-points/default/virtual-network-appliance-clusters/$clusterName"
+
+    $projectPath = '/orgs/default/projects/default'
+    $gatewayPath = "$projectPath/transit-gateways/default"
+    $profilePath = "$projectPath/vpc-connectivity-profiles/default"
+    If ($componentInterrogationEnabled)
+    {
+        $transitGateway = Invoke-RestMethod @request -Uri "$nsxUri/policy/api/v1$gatewayPath"
+        $connectivityProfile = Invoke-RestMethod @request -Uri "$nsxUri/policy/api/v1$profilePath"
+        If ($null -eq $transitGateway._revision -or $null -eq $connectivityProfile._revision)
+        {
+            Throw 'NSX did not return a revision for the default transit gateway or VPC connectivity profile.'
+        }
+        If ($connectivityProfile.transit_gateway_path -and $connectivityProfile.transit_gateway_path -ne $gatewayPath)
+        {
+            Throw "The default VPC connectivity profile points to '$($connectivityProfile.transit_gateway_path)' instead of '$gatewayPath'."
+        }
+    }
+    Else
+    {
+        $transitGateway = [PSCustomObject]@{
+            'resource_type' = 'TransitGateway'
+            'id' = 'default'
+            '_revision' = '<-- ENTER CURRENT TRANSIT GATEWAY REVISION -->'
+            'transit_subnets' = @('<-- COPY CURRENT TRANSIT SUBNETS -->')
+        }
+        $connectivityProfile = [PSCustomObject]@{
+            'resource_type' = 'VpcConnectivityProfile'
+            'id' = 'default'
+            '_revision' = '<-- ENTER CURRENT VPC CONNECTIVITY PROFILE REVISION -->'
+            'external_ip_blocks' = @('<-- COPY CURRENT EXTERNAL IP BLOCK PATHS -->')
+            'private_tgw_ip_blocks' = @('<-- COPY CURRENT PRIVATE TRANSIT GATEWAY IP BLOCK PATHS -->')
+        }
+    }
+
+    $serviceGateway = $connectivityProfile.service_gateway
+    If (!$serviceGateway)
+    {
+        $serviceGateway = New-Object -TypeName psobject
+    }
+    If ($serviceGateway.edge_cluster_paths | Where-Object { $_ -and $_ -ne $clusterPath })
+    {
+        Throw "The default VPC connectivity profile already references another service gateway cluster."
+    }
+    $serviceGateway | Add-Member -NotePropertyName 'edge_cluster_paths' -NotePropertyValue @($clusterPath) -Force
+    $serviceGateway | Add-Member -NotePropertyName 'enable' -NotePropertyValue $true -Force
+    $connectivityProfile | Add-Member -NotePropertyName 'service_gateway' -NotePropertyValue $serviceGateway -Force
+    $connectivityProfile | Add-Member -NotePropertyName 'transit_gateway_path' -NotePropertyValue $gatewayPath -Force
+
+    $connection = @()
+    $attachment = @()
+    $connectionId = "distributed-vlan-connection-$vlanId"
+    $attachmentId = "distributed-vlan-$vlanId"
+    If ($componentInterrogationEnabled)
+    {
+        $connections = Invoke-RestMethod @request -Uri "$nsxUri/policy/api/v1/infra/distributed-vlan-connections"
+        $connection = @($connections.results | Where-Object { $_.vlan_id -eq $vlanId })
+        If ($connection.Count -gt 1 -or ($connection.Count -eq 1 -and $dtgwGatewayCidr -notin $connection[0].gateway_addresses))
+        {
+            Throw "VLAN $vlanId already has a distributed connection with a different or ambiguous gateway."
+        }
+        If ($connection.Count -eq 1)
+        {
+            $connectionId = $connection[0].id
+        }
+        $connectionPath = "/infra/distributed-vlan-connections/$connectionId"
+        $attachments = Invoke-RestMethod @request -Uri "$nsxUri/policy/api/v1$gatewayPath/attachments"
+        $attachment = @($attachments.results | Where-Object { $_.connection_path -eq $connectionPath })
+        If ($attachment.Count -gt 1)
+        {
+            Throw "Multiple attachments reference '$connectionPath' on the default transit gateway."
+        }
+        If ($attachment.Count -eq 1)
+        {
+            $attachmentId = $attachment[0].id
+        }
+    }
+    $connectionPath = "/infra/distributed-vlan-connections/$connectionId"
+    If (!$attachment.Count)
+    {
+        $transitGateway | Add-Member -NotePropertyName 'children' -NotePropertyValue @([PSCustomObject]@{
+            'resource_type' = 'ChildTransitGatewayAttachment'
+            'TransitGatewayAttachment' = [PSCustomObject]@{
+                'resource_type' = 'TransitGatewayAttachment'
+                'id' = $attachmentId
+                'connection_path' = $connectionPath
+            }
+        }) -Force
+    }
+
+    $infraChildren = @([PSCustomObject]@{
+        'resource_type' = 'ChildResourceReference'
+        'id' = 'default'
+        'target_type' = 'Site'
+        'children' = @([PSCustomObject]@{
+            'resource_type' = 'ChildResourceReference'
+            'id' = 'default'
+            'target_type' = 'EnforcementPoint'
+            'children' = @([PSCustomObject]@{
+                'resource_type' = 'ChildVirtualNetworkApplianceCluster'
+                'VirtualNetworkApplianceCluster' = $vnaClusterObject
+            })
+        })
+    })
+    If (!$connection.Count)
+    {
+        $infraChildren += [PSCustomObject]@{
+            'resource_type' = 'ChildDistributedVlanConnection'
+            'DistributedVlanConnection' = [PSCustomObject]@{
+                'resource_type' = 'DistributedVlanConnection'
+                'id' = $connectionId
+                'display_name' = "Distributed-vlan-connection-$vlanId"
+                'vlan_id' = $vlanId
+                'gateway_addresses' = @($dtgwGatewayCidr)
+            }
+        }
+    }
+
+    $projectChildren = @([PSCustomObject]@{
+        'resource_type' = 'ChildVpcConnectivityProfile'
+        'VpcConnectivityProfile' = $connectivityProfile
+    })
+    If (!$attachment.Count)
+    {
+        $projectChildren += [PSCustomObject]@{
+            'resource_type' = 'ChildTransitGateway'
+            'TransitGateway' = $transitGateway
+        }
+    }
+    $deploymentObject = New-Object -TypeName psobject
+    $deploymentObject | Add-Member -NotePropertyName 'resource_type' -NotePropertyValue 'OrgRoot'
+    $deploymentObject | Add-Member -NotePropertyName 'children' -NotePropertyValue @(
+        [PSCustomObject]@{
+            'resource_type' = 'ChildResourceReference'
+            'id' = 'default'
+            'target_type' = 'Infra'
+            'children' = $infraChildren
+        },
+        [PSCustomObject]@{
+            'resource_type' = 'ChildResourceReference'
+            'id' = 'default'
+            'target_type' = 'Org'
+            'children' = @([PSCustomObject]@{
+                'resource_type' = 'ChildResourceReference'
+                'id' = 'default'
+                'target_type' = 'Project'
+                'children' = $projectChildren
+            })
+        }
+    )
+
+    $directory = New-Item -ItemType Directory -Path $outputDirectory -Force -ErrorAction Stop
+    $outputPath = Join-Path $directory.FullName "dtgwDeploymentSpec-$clusterName.json"
+    If (!$componentInterrogationEnabled)
+    {
+        LogMessage -Type WARNING -Message "The DTGW template contains placeholders. Use live interrogation to create a deployment-ready spec with the current NSX configuration."
+    }
+    LogMessage -Type INFO -Message "Exporting the DTGW deployment JSON to '$outputPath'"
+    ConvertTo-Json $deploymentObject -Depth 30 | Out-File -LiteralPath $outputPath -Encoding utf8 -ErrorAction Stop
+
+    Return [PSCustomObject]@{
+        'path' = $outputPath
+        'clusterPath' = $clusterPath
+        'nodePaths' = @($vnaNodes | ForEach-Object { "$clusterPath/virtual-network-appliances/$($_.id)" })
+        'attachmentPath' = "$gatewayPath/attachments/$attachmentId"
+    }
 }
 #EndRegion Transit Gateways
 
