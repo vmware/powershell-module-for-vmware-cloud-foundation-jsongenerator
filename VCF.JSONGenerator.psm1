@@ -3655,6 +3655,20 @@ Function New-ManagementInstanceObject
         {
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
+
+            $vnaManagementPrefixLength = 0
+            If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
+                $vnaManagementPrefixLength -ge 0 -and $vnaManagementPrefixLength -le 32)
+            {
+                If ($vnaNodeAIpAddress -notin $missingVnaValues)
+                {
+                    $vnaNodeACidr = "$vnaNodeAIpAddress/$vnaManagementPrefixLength"
+                }
+                If ($vnaNodeBIpAddress -notin $missingVnaValues)
+                {
+                    $vnaNodeBCidr = "$vnaNodeBIpAddress/$vnaManagementPrefixLength"
+                }
+            }
         }
         else
         {
@@ -4438,6 +4452,20 @@ Function New-WorkloadInstanceObject
             $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
+
+            $vnaManagementPrefixLength = 0
+            If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
+                $vnaManagementPrefixLength -ge 0 -and $vnaManagementPrefixLength -le 32)
+            {
+                If ($vnaNodeAIpAddress -notin $missingVnaValues)
+                {
+                    $vnaNodeACidr = "$vnaNodeAIpAddress/$vnaManagementPrefixLength"
+                }
+                If ($vnaNodeBIpAddress -notin $missingVnaValues)
+                {
+                    $vnaNodeBCidr = "$vnaNodeBIpAddress/$vnaManagementPrefixLength"
+                }
+            }
         }
         else
         {
