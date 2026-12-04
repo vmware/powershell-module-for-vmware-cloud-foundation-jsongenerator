@@ -3655,6 +3655,7 @@ Function New-ManagementInstanceObject
         {
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
+            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["mgmt_vpc_ext_ip_blocks"].Value
 
             $vnaManagementPrefixLength = 0
             If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
@@ -3673,6 +3674,7 @@ Function New-ManagementInstanceObject
         else
         {
             $vnaClusterName = $pnpWorkbook.Workbook.Names["mgmt_vpc_vna_cluster_name"].Value
+            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["mgmt_vpc_ext_ip_blocks_cidr"].Value
             $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnaa_cidr"].Value
             $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnab_cidr"].Value
             If ($vnaNodeACidr -notin $missingVnaValues)
@@ -3698,6 +3700,7 @@ Function New-ManagementInstanceObject
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeBIpAddress' -NotePropertyValue ($vnaNodeBIpAddress | Where-Object { $_ -notin $missingVnaValues })
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeACidr' -NotePropertyValue ($vnaNodeACidr | Where-Object { $_ -notin $missingVnaValues })
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeBCidr' -NotePropertyValue ($vnaNodeBCidr | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'externalIpBlocks' -NotePropertyValue ($vnaExternalIpBlocks | Where-Object { $_ -notin $missingVnaValues })
         $managementInstanceObject | Add-Member -NotePropertyName 'vnaCluster' -NotePropertyValue $vnaClusterObject
         
         If ($az2Object)
@@ -4452,6 +4455,7 @@ Function New-WorkloadInstanceObject
             $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
             $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
             $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
+            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["wld_vpc_ext_ip_blocks"].Value
 
             $vnaManagementPrefixLength = 0
             If ([int]::TryParse(($az1Object.rack1.network.mgmtVmCidr -split "/", 2)[1], [ref]$vnaManagementPrefixLength) -and
@@ -4470,6 +4474,7 @@ Function New-WorkloadInstanceObject
         else
         {
             $vnaClusterName = $pnpWorkbook.Workbook.Names["wld_vpc_vna_cluster_name"].Value
+            $vnaExternalIpBlocks = $pnpWorkbook.Workbook.Names["wld_vpc_ext_ip_blocks_cidr"].Value
             $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnaa_fqdn"].Value
             $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnab_fqdn"].Value
             $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_wld_vnaa_cidr"].Value
@@ -4497,6 +4502,7 @@ Function New-WorkloadInstanceObject
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeBIpAddress' -NotePropertyValue ($vnaNodeBIpAddress | Where-Object { $_ -notin $missingVnaValues })
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeACidr' -NotePropertyValue ($vnaNodeACidr | Where-Object { $_ -notin $missingVnaValues })
         $vnaClusterObject | Add-Member -NotePropertyName 'nodeBCidr' -NotePropertyValue ($vnaNodeBCidr | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'externalIpBlocks' -NotePropertyValue ($vnaExternalIpBlocks | Where-Object { $_ -notin $missingVnaValues })
         $workloadInstanceObject | Add-Member -NotePropertyName 'vnaCluster' -NotePropertyValue $vnaClusterObject
 
         If ($az2Object)
@@ -10656,8 +10662,100 @@ Function New-DistributedTransitGatewayJsonFile
     }
     $serviceGateway | Add-Member -NotePropertyName 'edge_cluster_paths' -NotePropertyValue @($clusterPath) -Force
     $serviceGateway | Add-Member -NotePropertyName 'enable' -NotePropertyValue $true -Force
+    $natConfig = $serviceGateway.nat_config
+    If (!$natConfig)
+    {
+        $natConfig = New-Object -TypeName psobject
+    }
+    $natConfig | Add-Member -NotePropertyName 'enable_default_snat' -NotePropertyValue $true -Force
+    $serviceGateway | Add-Member -NotePropertyName 'nat_config' -NotePropertyValue $natConfig -Force
     $connectivityProfile | Add-Member -NotePropertyName 'service_gateway' -NotePropertyValue $serviceGateway -Force
     $connectivityProfile | Add-Member -NotePropertyName 'transit_gateway_path' -NotePropertyValue $gatewayPath -Force
+
+    $externalIpBlockPaths = @($connectivityProfile.external_ip_blocks | Where-Object { $_ })
+    $externalIpBlockCidr = ([String]$vnaCluster.externalIpBlocks).Trim()
+    $externalChildIpAddressBlockObject = $null
+    If ($externalIpBlockCidr -notin $missingValues)
+    {
+        $blockAddress, $blockPrefix = $externalIpBlockCidr -split '/', 2
+        $externalIpAddress = $null
+        $externalPrefixLength = 0
+        If (![ipaddress]::TryParse($blockAddress, [ref]$externalIpAddress) -or $externalIpAddress.AddressFamily -ne 'InterNetwork' -or
+            ![int]::TryParse($blockPrefix, [ref]$externalPrefixLength) -or $externalPrefixLength -lt 0 -or $externalPrefixLength -gt 32)
+        {
+            Throw "The external IP block '$externalIpBlockCidr' for '$clusterName' must be an IPv4 CIDR."
+        }
+        $externalIpBlockCidr = (Get-NetworkDetailsFromGateway -gatewayCidr "$externalIpAddress/$externalPrefixLength").cidr
+        $externalIpBlockId = 'dtgw-external-ip-block-' + ($externalIpBlockCidr -replace '[./]', '-')
+        $externalIpBlockPath = "/infra/ip-blocks/$externalIpBlockId"
+        $existingBlock = $null
+        If ($componentInterrogationEnabled)
+        {
+            $ipBlocksUri = "$nsxUri/policy/api/v1/infra/ip-blocks"
+            $pageUri = $ipBlocksUri
+            $matchingBlocks = @(
+                Do
+                {
+                    $page = Invoke-RestMethod @request -Uri $pageUri
+                    $page.results | Where-Object { $_.cidr -eq $externalIpBlockCidr -or $_.id -eq $externalIpBlockId }
+                    $cursor = $page.cursor
+                    If ($cursor)
+                    {
+                        $pageUri = "${ipBlocksUri}?cursor=$([Uri]::EscapeDataString($cursor))"
+                    }
+                } While ($cursor)
+            )
+            ForEach ($profileBlockPath in $externalIpBlockPaths | Where-Object { $_ -like "$projectPath/infra/ip-blocks/*" })
+            {
+                $profileBlock = Invoke-RestMethod @request -Uri "$nsxUri/policy/api/v1$profileBlockPath"
+                If ($profileBlock.cidr -eq $externalIpBlockCidr)
+                {
+                    $matchingBlocks += $profileBlock
+                }
+            }
+
+            $matchingExternalBlocks = @($matchingBlocks | Where-Object { $_.cidr -eq $externalIpBlockCidr -and $_.visibility -eq 'EXTERNAL' })
+            $attachedBlock = $matchingExternalBlocks | Where-Object { $_.path -in $externalIpBlockPaths } | Select-Object -First 1
+            If ($attachedBlock)
+            {
+                $existingBlock = $attachedBlock
+            }
+            ElseIf ($matchingExternalBlocks.Count -eq 1)
+            {
+                $existingBlock = $matchingExternalBlocks[0]
+            }
+            ElseIf ($matchingBlocks.Count)
+            {
+                Throw "NSX has conflicting or ambiguous IP blocks for '$externalIpBlockCidr'."
+            }
+        }
+        If ($existingBlock)
+        {
+            $externalIpBlockPath = $existingBlock.path
+        }
+        Else
+        {
+            $externalIpAddressBlockObject = New-Object -TypeName psobject
+            $externalIpAddressBlockObject | Add-Member -NotePropertyName 'resource_type' -NotePropertyValue 'IpAddressBlock'
+            $externalIpAddressBlockObject | Add-Member -NotePropertyName 'visibility' -NotePropertyValue 'EXTERNAL'
+            $externalIpAddressBlockObject | Add-Member -NotePropertyName 'cidr' -NotePropertyValue $externalIpBlockCidr
+            $externalIpAddressBlockObject | Add-Member -NotePropertyName 'display_name' -NotePropertyValue "External-ip-address-block-$externalIpBlockCidr"
+            $externalIpAddressBlockObject | Add-Member -NotePropertyName 'id' -NotePropertyValue $externalIpBlockId
+
+            $externalChildIpAddressBlockObject = New-Object -TypeName psobject
+            $externalChildIpAddressBlockObject | Add-Member -NotePropertyName 'IpAddressBlock' -NotePropertyValue $externalIpAddressBlockObject
+            $externalChildIpAddressBlockObject | Add-Member -NotePropertyName 'resource_type' -NotePropertyValue 'ChildIpAddressBlock'
+        }
+        If ($externalIpBlockPath -notin $externalIpBlockPaths)
+        {
+            $externalIpBlockPaths += $externalIpBlockPath
+        }
+    }
+    If (!$externalIpBlockPaths.Count)
+    {
+        Throw "Default outbound SNAT requires an external IP block. Set 'vnaCluster.externalIpBlocks' in the domain settings or attach an external IP block to the default VPC connectivity profile."
+    }
+    $connectivityProfile | Add-Member -NotePropertyName 'external_ip_blocks' -NotePropertyValue $externalIpBlockPaths -Force
 
     $connection = @()
     $attachment = @()
@@ -10726,6 +10824,11 @@ Function New-DistributedTransitGatewayJsonFile
                 'gateway_addresses' = @($dtgwGatewayCidr)
             }
         }
+    }
+
+    If ($externalChildIpAddressBlockObject)
+    {
+        $infraChildren += $externalChildIpAddressBlockObject
     }
 
     $projectChildren = @([PSCustomObject]@{
