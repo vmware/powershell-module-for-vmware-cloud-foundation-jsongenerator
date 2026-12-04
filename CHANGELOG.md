@@ -1,5 +1,11 @@
 # Release History
 
+## [v9.1.0.1009]
+> Unreleased
+- [Added] Day 2 Distributed Transit Gateway (DTGW) JSON generation for management and workload domains, with live NSX inventory discovery and offline templates.
+- [Added] VNA cluster settings from the 9.0 and 9.1 P&P layouts, including management CIDRs derived from the VM management subnet on 9.0.
+- [Changed] Initial workload domain deployment uses the Supervisor VLAN independently of the Day 2 DTGW VLAN.
+
 ## [v9.1.0.1008]
 > Release Date: 2026-11-06
  - [Fixed] Edge cluster, edge overlay and storage cluster backend network information
