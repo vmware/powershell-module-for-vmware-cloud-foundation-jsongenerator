@@ -3575,6 +3575,39 @@ Function New-ManagementInstanceObject
         {
             $managementInstanceObject | Add-Member -notepropertyname 'edgeCluster' -notepropertyvalue $edgeClusterObject
         }
+
+        $missingVnaValues = @($null, "", "Value Missing", "Not Required")
+        $vnaClusterName = $pnpWorkbook.Workbook.Names["mgmt_vpc_vna_cluster_name"].Value
+        $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["mgmt_vnaa_fqdn"].Value
+        $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["mgmt_vnab_fqdn"].Value
+        $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnaa_ip"].Value
+        $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["mgmt_vnab_ip"].Value
+        $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnaa_cidr"].Value
+        $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_mgmt_vnab_cidr"].Value
+
+        If ($vnaNodeACidr -notin $missingVnaValues)
+        {
+            $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
+        }
+        If ($vnaNodeBCidr -notin $missingVnaValues)
+        {
+            $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+        }
+        If ($vnaClusterName -in $missingVnaValues -and $vnaNodeAFqdn -notin $missingVnaValues)
+        {
+            $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
+        }
+
+        $vnaClusterObject = New-Object -TypeName psobject
+        $vnaClusterObject | Add-Member -NotePropertyName 'name' -NotePropertyValue ($vnaClusterName | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'formFactor' -NotePropertyValue "MEDIUM"
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeAFqdn' -NotePropertyValue ($vnaNodeAFqdn | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBFqdn' -NotePropertyValue ($vnaNodeBFqdn | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeAIpAddress' -NotePropertyValue ($vnaNodeAIpAddress | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBIpAddress' -NotePropertyValue ($vnaNodeBIpAddress | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeACidr' -NotePropertyValue ($vnaNodeACidr | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBCidr' -NotePropertyValue ($vnaNodeBCidr | Where-Object { $_ -notin $missingVnaValues })
+        $managementInstanceObject | Add-Member -NotePropertyName 'vnaCluster' -NotePropertyValue $vnaClusterObject
         
         If ($az2Object)
         {
@@ -4309,6 +4342,52 @@ Function New-WorkloadInstanceObject
         {
             $workloadInstanceObject | Add-Member -notepropertyname 'edgeCluster' -notepropertyvalue $edgeClusterObject
         }
+
+        $missingVnaValues = @($null, "", "Value Missing", "Not Required")
+        $vnaClusterName = $pnpWorkbook.Workbook.Names["wld_vpc_vna_cluster_name"].Value
+        $vnaNodeAFqdn = $pnpWorkbook.Workbook.Names["wld_vnaa_fqdn"].Value
+        $vnaNodeBFqdn = $pnpWorkbook.Workbook.Names["wld_vnab_fqdn"].Value
+        $vnaNodeAIpAddress = $pnpWorkbook.Workbook.Names["wld_vnaa_ip"].Value
+        $vnaNodeBIpAddress = $pnpWorkbook.Workbook.Names["wld_vnab_ip"].Value
+        $vnaNodeACidr = $pnpWorkbook.Workbook.Names["input_wld_vnaa_cidr"].Value
+        $vnaNodeBCidr = $pnpWorkbook.Workbook.Names["input_wld_vnab_cidr"].Value
+        $vnaDay2NodeAFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnaa_fqdn"].Value
+        $vnaDay2NodeBFqdn = $pnpWorkbook.Workbook.Names["wld_day2_vnab_fqdn"].Value
+
+        If ($vnaDay2NodeAFqdn -notin $missingVnaValues -or $vnaNodeACidr -notin $missingVnaValues)
+        {
+            $vnaNodeAFqdn = $vnaDay2NodeAFqdn
+            $vnaNodeAIpAddress = $null
+        }
+        If ($vnaDay2NodeBFqdn -notin $missingVnaValues -or $vnaNodeBCidr -notin $missingVnaValues)
+        {
+            $vnaNodeBFqdn = $vnaDay2NodeBFqdn
+            $vnaNodeBIpAddress = $null
+        }
+
+        If ($vnaNodeACidr -notin $missingVnaValues)
+        {
+            $vnaNodeAIpAddress = ($vnaNodeACidr -split "/", 2)[0]
+        }
+        If ($vnaNodeBCidr -notin $missingVnaValues)
+        {
+            $vnaNodeBIpAddress = ($vnaNodeBCidr -split "/", 2)[0]
+        }
+        If ($vnaClusterName -in $missingVnaValues -and $vnaNodeAFqdn -notin $missingVnaValues)
+        {
+            $vnaClusterName = ($vnaNodeAFqdn -split "\.", 2)[0]
+        }
+
+        $vnaClusterObject = New-Object -TypeName psobject
+        $vnaClusterObject | Add-Member -NotePropertyName 'name' -NotePropertyValue ($vnaClusterName | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'formFactor' -NotePropertyValue "MEDIUM"
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeAFqdn' -NotePropertyValue ($vnaNodeAFqdn | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBFqdn' -NotePropertyValue ($vnaNodeBFqdn | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeAIpAddress' -NotePropertyValue ($vnaNodeAIpAddress | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBIpAddress' -NotePropertyValue ($vnaNodeBIpAddress | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeACidr' -NotePropertyValue ($vnaNodeACidr | Where-Object { $_ -notin $missingVnaValues })
+        $vnaClusterObject | Add-Member -NotePropertyName 'nodeBCidr' -NotePropertyValue ($vnaNodeBCidr | Where-Object { $_ -notin $missingVnaValues })
+        $workloadInstanceObject | Add-Member -NotePropertyName 'vnaCluster' -NotePropertyValue $vnaClusterObject
 
         If ($az2Object)
         {
