@@ -3078,6 +3078,29 @@ Function New-ManagementInstanceObject
             $vsphereClusterArray[0] | Add-Member -notepropertyname 'vsanRekey' -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_cl01_vsan_dit_rekey_result"].Value
         }
 
+        $supervisorSpecObject = New-Object -TypeName psobject
+        $supervisorSpecObject | Add-Member -notepropertyname 'name'                   -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_name"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'zoneName'               -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_zone_name"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'gateway'                -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_az1_mgmt_vm_gateway_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'controlPlaneRange'      -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ip_address_range"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'serviceCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_vpc_service_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'privateCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_vpc_priv_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'nsxProject'             -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_nsx_project"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'vpcProfile'             -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_vpc_connectivity_profile"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'dns'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_wld_dns_server"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'ntp'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_wld_ntp_server"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'managementDns'          -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_mgmt_dns_server"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'managementNtp'          -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_mgmt_ntp_server"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'searchDomains'          -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_mgmt_dns_zones"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'storagePolicy'          -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_cp_storage_policy"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'ephemeralStoragePolicy' -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ed_storage_policy"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'imageStoragePolicy'     -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ic_storage_policy"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'controlPlaneSize'       -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ctrl_plane_size_chosen"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'controlPlaneHa'         -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ctrl_plane_ha_chosen"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'apiServerFqdn'          -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_api_server_fqdn"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'ipMode'                 -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_supvr_ip_mode_chosen"].Value
+        $vsphereClusterArray[0] | Add-Member -notepropertyname 'supervisorSpec' -notepropertyvalue $supervisorSpecObject
+
         $nsxtManagerObject = New-Object -TypeName psobject
         $nsxtManagerObject | Add-Member -notepropertyname 'hostname' -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_nsxt_hostname"].Value
         $nsxtManagerObject | Add-Member -notepropertyname 'ipAddress' -notepropertyvalue $pnpWorkbook.Workbook.Names["mgmt_nsxt_vip_ip"].Value
@@ -3930,16 +3953,46 @@ Function New-WorkloadInstanceObject
         {
             $vsphereClusterArray[0] | Add-Member -notepropertyname 'vsanDIT' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_vsan_dit_chosen"].Value
             $vsphereClusterArray[0] | Add-Member -notepropertyname 'vsanRekey' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_vsan_dit_rekey_result"].Value
+        }
 
-            $supervisorSpecObject = New-Object -TypeName psobject
-            $supervisorSpecObject | Add-Member -notepropertyname 'name'              -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_name"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'serviceCidr'       -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_service_cidr"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'zoneName'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_cluster_zn_name"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'controlPlaneRange' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_control_plane_ip_range"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'dns'               -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_dns"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'ntp'               -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ntp"].Value
-            $supervisorSpecObject | Add-Member -notepropertyname 'privateTgwCidr'    -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_private_transit_gateway_cidr"].Value
-            $vsphereClusterArray[0] | Add-Member -notepropertyname 'supervisorSpec'  -notepropertyvalue $supervisorSpecObject
+        $supervisorSpecObject = New-Object -TypeName psobject
+        $supervisorSpecObject | Add-Member -notepropertyname 'name'                   -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_name"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'serviceCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_service_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'zoneName'               -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_cluster_zn_name"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'controlPlaneRange'      -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_control_plane_ip_range"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'dns'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_dns"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'ntp'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_ntp"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'privateTgwCidr'         -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_private_transit_gateway_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'privateCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_private_cidr"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'nsxProject'             -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_nsx_project"].Value
+        $supervisorSpecObject | Add-Member -notepropertyname 'vpcProfile'             -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_cl01_supervisor_vpc_profile"].Value
+        $vsphereClusterArray[0] | Add-Member -notepropertyname 'supervisorSpec' -notepropertyvalue $supervisorSpecObject
+
+        # The 9.1 Configure Workload Domain sheet is independent of Deploy Workload Domain.
+        If ($pnpWorkbook.Workbook.Names["wld_supvr_name"])
+        {
+            $supervisorConfigurationSpecObject = New-Object -TypeName psobject
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'name'                   -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_name"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'zoneName'               -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_zone_name"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'gateway'                -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_az1_mgmt_vm_gateway_cidr"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'controlPlaneRange'      -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ip_address_range"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'serviceCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_vpc_service_cidr"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'privateCidr'            -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_vpc_priv_cidr"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'nsxProject'             -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_nsx_project"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'vpcProfile'             -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_vpc_connectivity_profile"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'dns'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_wld_dns_server"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'ntp'                    -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_wld_ntp_server"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'managementDns'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_mgmt_dns_server"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'managementNtp'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_mgmt_ntp_server"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'searchDomains'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_mgmt_dns_zones"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'storagePolicy'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_cp_storage_policy"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'ephemeralStoragePolicy' -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ed_storage_policy"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'imageStoragePolicy'     -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ic_storage_policy"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'controlPlaneSize'       -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ctrl_plane_size_chosen"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'controlPlaneHa'         -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ctrl_plane_ha_chosen"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'apiServerFqdn'          -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_api_server_fqdn"].Value
+            $supervisorConfigurationSpecObject | Add-Member -notepropertyname 'ipMode'                 -notepropertyvalue $pnpWorkbook.Workbook.Names["wld_supvr_ip_mode_chosen"].Value
+            $vsphereClusterArray[0] | Add-Member -notepropertyname 'supervisorConfigurationSpec' -notepropertyvalue $supervisorConfigurationSpecObject
         }
 
         $nsxtManagerObject = New-Object -TypeName psobject
